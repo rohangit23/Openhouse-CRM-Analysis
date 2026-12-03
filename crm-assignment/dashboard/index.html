@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CRM Funnel Dashboard</title>
+<style>
+:root{--bg:#f6f7f9;--surface:#fff;--fg:#191919;--muted:#666;--line:#e3e6ea;--s1:#257de0;--s2:#f47230;--soft:#e8f0fb;--font:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121416;--surface:#191919;--fg:#efefef;--muted:#9c9c9c;--line:#2c2f33;--s1:#338ced;--s2:#e76624;--soft:#1c2a3b;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#121416;--surface:#191919;--fg:#efefef;--muted:#9c9c9c;--line:#2c2f33;--s1:#338ced;--s2:#e76624;--soft:#1c2a3b;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--font);margin:0;padding:20px max(16px,env(safe-area-inset-right,0px)) 20px max(16px,env(safe-area-inset-left,0px));font-size:14px}
+.wrap{max-width:1180px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+h1{font-size:22px;margin:0}h2{font-size:15px;margin:0 0 4px}
+.sub{color:var(--muted);font-size:12.5px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+.bar label{display:flex;flex-direction:column;font-size:11px;color:var(--muted);gap:3px;text-transform:uppercase;letter-spacing:.04em}
+select,input[type=search],button.b{background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:6px 8px;font:inherit;font-size:13px}
+select{min-width:170px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:16px;min-width:0}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:12px}
+.kpi b{display:block;font-size:21px;font-variant-numeric:tabular-nums}.kpi span{font-size:11.5px;color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:16px}
+.fr{display:grid;grid-template-columns:100px 1fr 190px;gap:10px;align-items:center;margin:7px 0;font-size:13px}
+.track{background:var(--soft);height:20px;border-radius:3px}.fill{height:100%;border-radius:0 4px 4px 0;background:var(--s1);min-width:2px}.fill.o{background:var(--s2)}
+.num{font-variant-numeric:tabular-nums;text-align:right}.dim{color:var(--muted);font-size:12px}
+table{border-collapse:collapse;width:100%;font-size:12.5px;font-variant-numeric:tabular-nums}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th.l,td.l{text-align:left}
+th{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;cursor:pointer;position:sticky;top:0;background:var(--surface)}
+.sc{overflow:auto;max-height:560px}
+.mini{display:inline-block;height:8px;background:var(--s2);border-radius:2px;vertical-align:middle;margin-left:6px}.mini.b{background:var(--s1)}
+.note{font-size:12px;color:var(--muted);margin-top:8px;line-height:1.45}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}.tabs button{border:1px solid var(--line);background:var(--surface);color:var(--fg);padding:6px 12px;border-radius:6px;cursor:pointer;font:inherit}
+.tabs button.on{background:var(--s1);color:#fff;border-color:var(--s1)}
+.pager{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px;font-size:12.5px}
+.err{background:#fdecec;color:#8a1f1f;border:1px solid #f3b3b3;padding:12px;border-radius:8px}
+</style></head><body>
+<div class="wrap" id="app" hidden>
+ <div><h1>CRM Funnel Dashboard</h1><div class="sub" id="sub"></div></div>
+ <div class="bar">
+  <label>Locality<select id="fLoc"></select></label>
+  <label>RM<select id="fRm"></select></label>
+  <label>CP segment<select id="fSeg"></select></label>
+  <button class="b" id="reset">Reset filters</button>
+ </div>
+ <div class="kpis" id="kpis"></div>
+ <div class="tabs" id="tabs"><button data-t="funnel" class="on">Funnel</button><button data-t="cp">CP leaderboard and segments</button><button data-t="geo">Locality and RM</button></div>
+ <div id="funnel"><div class="grid">
+   <div class="card"><h2>Buyer funnel</h2><div class="sub">Bar width is share of scheduled visits. The right column shows the stage ratio and its base.</div><div id="fun"></div><div class="note" id="funNote"></div></div>
+   <div class="card"><h2>No-show rate by days from lead to visit</h2><div class="sub">The longer the wait, the more buyers do not show.</div><div id="lag"></div></div>
+   <div class="card"><h2>Booking rate by revisit count</h2><div class="sub">Of visits marked Done.</div><div id="rev"></div></div>
+   <div class="card"><h2>Feedback on completed visits</h2><div class="sub">Share of Done visits and booking rate per reason. Blank = not captured.</div><div id="fb"></div></div>
+ </div></div>
+ <div id="cp" hidden>
+  <div class="card"><h2>Segments</h2><div class="sub">Segments are fixed per CP from the full period (priority order D2, D1, C, A, B, otherwise Core). With no locality/RM filter, CP counts include all CPs in each segment; when a locality or RM filter is active, CP counts show distinct CPs with visits in that filtered slice. Visit and outcome metrics follow the locality and RM filters. Click a row to filter by segment.</div><div class="sc"><table id="segT"></table></div></div>
+  <div class="card" style="margin-top:16px"><h2>CP leaderboard</h2><div class="sub" id="cpSub"></div>
+   <div class="bar" style="margin:8px 0"><label>Search CP ID, name, type or locality<input type="search" id="q" placeholder="e.g. CP205 or Galaxy"></label><label>Rows per page<select id="ps" style="min-width:80px"><option>25</option><option>50</option><option>100</option><option>240</option></select></label></div>
+   <div class="sc"><table id="cpT"></table></div><div class="pager" id="pager"></div>
+   <div class="note">Metrics follow the locality and RM filters, so a CP with no visits in the selected slice shows zeros. Conv. % = bookings / Done visits. Days to book = median days from visit date to booking date. Days since visit uses the full period (as of 30 Nov 2026).</div></div>
+ </div>
+ <div id="geo" hidden><div class="grid">
+   <div class="card"><h2>By locality</h2><div class="sc"><table id="locT"></table></div></div>
+   <div class="card"><h2>By RM</h2><div class="sc"><table id="rmT"></table></div><div class="note">Unassigned = RM field blank on the visit.</div></div>
+ </div></div>
+</div>
+<div id="loadErr" class="err" hidden></div>
+<script src="data.js"></script>
+<script>
+(function(){
+const $=id=>document.getElementById(id);
+let V,CP,META,page=0,sortK='reg',sortD=-1;
+const pct=(a,b)=>b?(a/b*100):0,f1=x=>x.toFixed(1)+'%';
+function start(D){V=D.visits;CP=D.cps;META=D.meta;
+ $('sub').textContent=`Resale brokerage, Delhi NCR. ${META.unique_visits.toLocaleString()} unique visits (${META.dup_rows} duplicate rows removed from ${META.raw_rows.toLocaleString()}). Bookings through ${META.asof}. Fictional sample data.`;
+ const opt=(id,arr,all)=>{$(id).innerHTML=`<option value="">${all}</option>`+arr.map(a=>`<option>${a}</option>`).join('')};
+ opt('fLoc',[...new Set(V.map(x=>x[1]))].sort(),'All localities');opt('fRm',[...new Set(V.map(x=>x[2]))].sort(),'All RMs');opt('fSeg',META.segs,'All segments');
+ ['fLoc','fRm','fSeg'].forEach(i=>$(i).onchange=()=>{page=0;render()});
+ $('reset').onclick=()=>{['fLoc','fRm','fSeg'].forEach(i=>$(i).value='');$('q').value='';page=0;render()};
+ $('q').oninput=()=>{page=0;cpTable()};$('ps').onchange=()=>{page=0;cpTable()};
+ document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x==b));['funnel','cp','geo'].forEach(t=>$(t).hidden=t!=b.dataset.t)});
+ $('app').hidden=false;render()}
+function base(){const l=$('fLoc').value,r=$('fRm').value;return V.filter(x=>(!l||x[1]==l)&&(!r||x[2]==r))}
+function rows(){const s=$('fSeg').value;return base().filter(x=>!s||x[10]==s)}
+function stats(rs){const o={n:rs.length,done:0,ns:0,rev:0,off:0,bk:0,reg:0,forf:0,pend:0,offRev:0,db:[]};for(const x of rs){if(x[3]=='Done'){o.done++;if(x[4]>0){o.rev++;if(x[6])o.offRev++}}if(x[3]=='No-show')o.ns++;o.off+=x[6];o.bk+=x[7];if(x[8]=='Registered')o.reg++;if(x[8]=='Forfeited')o.forf++;if(x[8]=='Agreement pending')o.pend++;if(x[12]!==null)o.db.push(x[12])}return o}
+const med=a=>{if(!a.length)return null;a=[...a].sort((x,y)=>x-y);const k=a.length>>1;return a.length%2?a[k]:(a[k-1]+a[k])/2};
+function render(){const rs=rows(),s=stats(rs);
+ const K=[['Visits scheduled',s.n,''],['Done',s.done,f1(pct(s.done,s.n))+' of scheduled'],['Offers',s.off,'Offer/Done '+f1(pct(s.off,s.done))],['Offer/Revisit',f1(pct(s.off,s.rev)),s.off+' offers / '+s.rev+' revisit visits'],['Booked',s.bk,f1(pct(s.bk,s.done))+' of Done'],['Registered',s.reg,f1(pct(s.reg,s.bk))+' of booked'],['Forfeited',s.forf,f1(pct(s.forf,s.bk))+' of booked'],['Pending',s.pend,'agreement pending']];
+ $('kpis').innerHTML=K.map(k=>`<div class="kpi"><b>${k[1]}</b><span>${k[0]}${k[2]?' &middot; '+k[2]:''}</span></div>`).join('');
+ const row=(l,n,w,r,cls)=>`<div class="fr"><span>${l}</span><div class="track"><div class="fill ${cls||''}" style="width:${w}%"></div></div><span class="num">${n} <span class="dim">${r}</span></span></div>`;
+ let h=row('Scheduled',s.n,100,'');
+ h+=row('Done',s.done,pct(s.done,s.n),f1(pct(s.done,s.n))+' of scheduled');
+ h+=row('Revisit',s.rev,pct(s.rev,s.n),f1(pct(s.rev,s.done))+' of Done');
+ h+=row('Offer',s.off,pct(s.off,s.n),'Offer/Done '+f1(pct(s.off,s.done))+' | Offer/Revisit '+f1(pct(s.off,s.rev)));
+ h+=row('Booked',s.bk,pct(s.bk,s.n),f1(pct(s.bk,s.off))+' of offers');
+ h+=row('Registered',s.reg,pct(s.reg,s.n),f1(pct(s.reg,s.bk))+' of booked');
+ h+=row('Forfeited',s.forf,pct(s.forf,s.n),f1(pct(s.forf,s.bk))+' of booked','o');
+ h+=row('Pending',s.pend,pct(s.pend,s.n),f1(pct(s.pend,s.bk))+' of booked','o');
+ $('fun').innerHTML=h;
+ $('funNote').innerHTML=`Offer/Done = offers / Done visits. Offer/Revisit = all offers / visits with 1+ revisits (as defined for this assignment); only ${s.offRev} of the ${s.off} offers came from a revisited visit, so offers per revisit visit is ${f1(pct(s.offRev,s.rev))}. Lost before the visit: ${s.n-s.done} visits (${f1(pct(s.ns,s.n))} no-show, rest gate-rejected or cancelled).`;
+ const L={};rs.forEach(x=>{(L[x[9]]=L[x[9]]||[0,0]);L[x[9]][0]++;if(x[3]=='No-show')L[x[9]][1]++});
+ $('lag').innerHTML=Object.keys(L).sort((a,b)=>a-b).map(k=>row(k+' day'+(k==1?'':'s'),f1(pct(L[k][1],L[k][0])),pct(L[k][1],L[k][0])*2,'n='+L[k][0],'o')).join('');
+ const dn=rs.filter(x=>x[3]=='Done');const R={};dn.forEach(x=>{(R[x[4]]=R[x[4]]||[0,0]);R[x[4]][0]++;R[x[4]][1]+=x[7]});
+ $('rev').innerHTML=Object.keys(R).sort().map(k=>row(k+' revisit'+(k==1?'':'s'),f1(pct(R[k][1],R[k][0])),pct(R[k][1],R[k][0])*3,'n='+R[k][0])).join('');
+ const F={};dn.forEach(x=>{const k=x[5]||'Blank';(F[k]=F[k]||[0,0]);F[k][0]++;F[k][1]+=x[7]});
+ $('fb').innerHTML=Object.entries(F).sort((a,b)=>b[1][0]-a[1][0]).map(([k,a])=>row(k,f1(pct(a[0],dn.length)),pct(a[0],dn.length)*2.5,'book '+f1(pct(a[1],a[0])))).join('')+`<div class="note">Feedback completeness: ${f1(pct(dn.length-(F['Blank']?F['Blank'][0]:0),dn.length))} of ${dn.length} Done visits.</div>`;
+ const bs=base();
+ let t='<tr><th class="l">Segment</th><th>CPs</th><th>Visits</th><th>Done</th><th>Booked</th><th>Reg.</th><th>Forf.</th><th>Booked / Done</th><th>Forfeit rate</th></tr>';
+ META.segs.forEach(sg=>{const segRows=bs.filter(x=>x[10]==sg),q=stats(segRows),hasSliceFilter=!!($('fLoc').value||$('fRm').value),n=hasSliceFilter?new Set(segRows.map(x=>x[0])).size:CP.filter(c=>c.seg==sg).length;t+=`<tr data-s="${sg}" style="cursor:pointer;${$('fSeg').value==sg?'background:var(--soft)':''}"><td class="l">${sg}</td><td>${n}</td><td>${q.n}</td><td>${q.done}</td><td>${q.bk}</td><td>${q.reg}</td><td>${q.forf}</td><td>${q.done?f1(pct(q.bk,q.done)):'-'}</td><td>${q.bk?f1(pct(q.forf,q.bk)):'-'}</td></tr>`});
+ $('segT').innerHTML=t;$('segT').querySelectorAll('tr[data-s]').forEach(tr=>tr.onclick=()=>{$('fSeg').value=$('fSeg').value==tr.dataset.s?'':tr.dataset.s;page=0;render()});
+ cpTable();
+ const grp=(idx,el,key)=>{const G={};rs.forEach(x=>(G[x[idx]]=G[x[idx]]||[]).push(x));let t=`<tr><th class="l">${key}</th><th>Visits</th><th>No-show</th><th>Done</th><th>Booked</th><th>Reg.</th><th>Forf.</th><th>Booked / Done</th><th>Forfeit rate</th></tr>`;
+  Object.entries(G).map(([k,r])=>[k,stats(r)]).sort((a,b)=>b[1].bk-a[1].bk).forEach(([k,q])=>{t+=`<tr><td class="l">${k}</td><td>${q.n}</td><td>${f1(pct(q.ns,q.n))}</td><td>${q.done}</td><td>${q.bk}</td><td>${q.reg}</td><td>${q.forf}</td><td>${q.done?f1(pct(q.bk,q.done)):'-'}<span class="mini b" style="width:${pct(q.bk,q.done)*3}px"></span></td><td>${q.bk?f1(pct(q.forf,q.bk)):'-'}<span class="mini" style="width:${pct(q.forf,q.bk)*1.2}px"></span></td></tr>`});$(el).innerHTML=t};
+ grp(1,'locT','Locality');grp(2,'rmT','RM');
+}
+function cpTable(){const rs=rows(),by={};rs.forEach(x=>(by[x[0]]=by[x[0]]||[]).push(x));const sg=$('fSeg').value,q=$('q').value.trim().toLowerCase();
+ let list=CP.filter(c=>!sg||c.seg==sg).map(c=>{const s=stats(by[c.id]||[]);return {...c,sched:s.n,done:s.done,booked:s.bk,reg:s.reg,forf:s.forf,conv:s.done?+(s.bk/s.done*100).toFixed(1):null,fpct:s.bk?+(s.forf/s.bk*100).toFixed(1):null,dbook:med(s.db)}});
+ const total=list.length;
+ if(q)list=list.filter(c=>(c.id+' '+c.name+' '+c.type+' '+c.city+' '+c.home+' '+c.seg).toLowerCase().includes(q));
+ list.sort((a,b)=>{const x=a[sortK],y=b[sortK];if(x==null&&y==null)return a.id<b.id?-1:1;if(x==null)return 1;if(y==null)return -1;return x==y?(a.id<b.id?-1:1):(x>y?sortD:-sortD)});
+ const ps=+$('ps').value,pages=Math.max(1,Math.ceil(list.length/ps));if(page>=pages)page=pages-1;
+ const cols=[['id','CP'],['name','Name'],['type','Type'],['team','Team'],['app','App'],['sched','Visits'],['done','Done'],['booked','Booked'],['reg','Reg.'],['forf','Forf.'],['conv','Conv. %'],['fpct','Forfeit %'],['dbook','Days to book'],['days_since','Days since visit'],['seg','Segment']];
+ const L=['id','name','type','seg'];
+ $('cpT').innerHTML='<tr>'+cols.map(c=>`<th data-k="${c[0]}" class="${L.includes(c[0])?'l':''}">${c[1]}${sortK==c[0]?(sortD<0?' ▼':' ▲'):''}</th>`).join('')+'</tr>'+list.slice(page*ps,page*ps+ps).map(c=>'<tr>'+cols.map(k=>`<td class="${L.includes(k[0])?'l':''}">${c[k[0]]??'-'}</td>`).join('')+'</tr>').join('');
+ $('cpT').querySelectorAll('th').forEach(th=>th.onclick=()=>{const k=th.dataset.k;if(sortK==k)sortD=-sortD;else{sortK=k;sortD=L.includes(k)?1:-1}cpTable()});
+ const a=list.length?page*ps+1:0,b=Math.min(list.length,page*ps+ps);
+ $('cpSub').textContent=`${total} CPs in the selected segment${sg?'':' (all segments = '+CP.length+' CPs)'}. Showing ${a}-${b} of ${list.length} after search. Click a column to sort.`;
+ $('pager').innerHTML=`<button class="b" id="pp" ${page==0?'disabled':''}>Previous</button><span>Page ${page+1} of ${pages}</span><button class="b" id="pn" ${page>=pages-1?'disabled':''}>Next</button>`;
+ $('pp').onclick=()=>{page--;cpTable()};$('pn').onclick=()=>{page++;cpTable()};
+}
+function fail(m){$('loadErr').hidden=false;$('loadErr').textContent=m}
+try{
+ if(window.CRM)start(window.CRM);
+ else fetch('data.json').then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(start).catch(e=>fail('Could not load data.js or data.json. Keep index.html and data.js in the same folder. ('+e+')'));
+}catch(e){fail('Dashboard failed to start: '+e)}
+})();
+</script></body></html>
