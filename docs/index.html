@@ -83,19 +83,19 @@ function rows(){const s=$('fSeg').value;return base().filter(x=>!s||x[10]==s)}
 function stats(rs){const o={n:rs.length,done:0,ns:0,rev:0,off:0,bk:0,reg:0,forf:0,pend:0,offRev:0,db:[]};for(const x of rs){if(x[3]=='Done'){o.done++;if(x[4]>0){o.rev++;if(x[6])o.offRev++}}if(x[3]=='No-show')o.ns++;o.off+=x[6];o.bk+=x[7];if(x[8]=='Registered')o.reg++;if(x[8]=='Forfeited')o.forf++;if(x[8]=='Agreement pending')o.pend++;if(x[12]!==null)o.db.push(x[12])}return o}
 const med=a=>{if(!a.length)return null;a=[...a].sort((x,y)=>x-y);const k=a.length>>1;return a.length%2?a[k]:(a[k-1]+a[k])/2};
 function render(){const rs=rows(),s=stats(rs);
- const K=[['Visits scheduled',s.n,''],['Done',s.done,f1(pct(s.done,s.n))+' of scheduled'],['Offers',s.off,'Offer/Done '+f1(pct(s.off,s.done))],['Offer/Revisit',f1(pct(s.off,s.rev)),s.off+' offers / '+s.rev+' revisit visits'],['Booked',s.bk,f1(pct(s.bk,s.done))+' of Done'],['Registered',s.reg,f1(pct(s.reg,s.bk))+' of booked'],['Forfeited',s.forf,f1(pct(s.forf,s.bk))+' of booked'],['Pending',s.pend,'agreement pending']];
+ const K=[['Visits scheduled',s.n,''],['Done',s.done,f1(pct(s.done,s.n))+' of scheduled'],['Offers',s.off,'Offer/Done '+f1(pct(s.off,s.done))],['Offer/Revisit',f1(pct(s.offRev,s.rev)),s.offRev+' offers / '+s.rev+' revisit visits'],['Booked',s.bk,f1(pct(s.bk,s.done))+' of Done'],['Registered',s.reg,f1(pct(s.reg,s.bk))+' of booked'],['Forfeited',s.forf,f1(pct(s.forf,s.bk))+' of booked'],['Pending',s.pend,'agreement pending']];
  $('kpis').innerHTML=K.map(k=>`<div class="kpi"><b>${k[1]}</b><span>${k[0]}${k[2]?' &middot; '+k[2]:''}</span></div>`).join('');
  const row=(l,n,w,r,cls)=>`<div class="fr"><span>${l}</span><div class="track"><div class="fill ${cls||''}" style="width:${w}%"></div></div><span class="num">${n} <span class="dim">${r}</span></span></div>`;
  let h=row('Scheduled',s.n,100,'');
  h+=row('Done',s.done,pct(s.done,s.n),f1(pct(s.done,s.n))+' of scheduled');
  h+=row('Revisit',s.rev,pct(s.rev,s.n),f1(pct(s.rev,s.done))+' of Done');
- h+=row('Offer',s.off,pct(s.off,s.n),'Offer/Done '+f1(pct(s.off,s.done))+' | Offer/Revisit '+f1(pct(s.off,s.rev)));
+ h+=row('Offer',s.off,pct(s.off,s.n),'Offer/Done '+f1(pct(s.off,s.done))+' | Offer/Revisit '+f1(pct(s.offRev,s.rev)));
  h+=row('Booked',s.bk,pct(s.bk,s.n),f1(pct(s.bk,s.off))+' of offers');
  h+=row('Registered',s.reg,pct(s.reg,s.n),f1(pct(s.reg,s.bk))+' of booked');
  h+=row('Forfeited',s.forf,pct(s.forf,s.n),f1(pct(s.forf,s.bk))+' of booked','o');
  h+=row('Pending',s.pend,pct(s.pend,s.n),f1(pct(s.pend,s.bk))+' of booked','o');
  $('fun').innerHTML=h;
- $('funNote').innerHTML=`Offer/Done = offers / Done visits. Offer/Revisit = all offers / visits with 1+ revisits (as defined for this assignment); only ${s.offRev} of the ${s.off} offers came from a revisited visit, so offers per revisit visit is ${f1(pct(s.offRev,s.rev))}. Lost before the visit: ${s.n-s.done} visits (${f1(pct(s.ns,s.n))} no-show, rest gate-rejected or cancelled).`;
+ $('funNote').innerHTML=`Offer/Done = all offers / Done visits. Offer/Revisit = offers from visits with 1+ revisits / Done visits with 1+ revisits. ${s.offRev} of ${s.off} offers came from revisited visits, out of ${s.rev} revisit visits. Lost before the visit: ${s.n-s.done} visits (${f1(pct(s.ns,s.n))} no-show, rest gate-rejected or cancelled).`;
  const L={};rs.forEach(x=>{(L[x[9]]=L[x[9]]||[0,0]);L[x[9]][0]++;if(x[3]=='No-show')L[x[9]][1]++});
  $('lag').innerHTML=Object.keys(L).sort((a,b)=>a-b).map(k=>row(k+' day'+(k==1?'':'s'),f1(pct(L[k][1],L[k][0])),pct(L[k][1],L[k][0])*2,'n='+L[k][0],'o')).join('');
  const dn=rs.filter(x=>x[3]=='Done');const R={};dn.forEach(x=>{(R[x[4]]=R[x[4]]||[0,0]);R[x[4]][0]++;R[x[4]][1]+=x[7]});
